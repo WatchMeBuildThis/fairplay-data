@@ -47,10 +47,21 @@ class CompleteLivePinReleaseTests(unittest.TestCase):
                 json.loads(output.read_text()),
                 json.loads((ROOT / "archive/vendors-2026-08-29-before-new-food-ordering.json").read_text()),
             )
-            self.assertEqual(
-                json.loads(changes.read_text()),
-                json.loads((ROOT / "audit/vendor-complete-pin-changes-2026-08-29.json").read_text()),
+            expected = json.loads(
+                (ROOT / "audit/vendor-complete-pin-changes-2026-08-29.json").read_text()
             )
+            actual = json.loads(changes.read_text())
+            # Geometry centroids can differ by a few ULPs between platforms.
+            # Preserve exact checks for the published feed above and all other fields.
+            self.assertEqual(len(actual), len(expected))
+            for got, want in zip(actual, expected):
+                with self.subTest(vendor=want["id"]):
+                    point = got.pop("new_coordinates")
+                    reference = want.pop("new_coordinates")
+                    self.assertEqual(got, want)
+                    self.assertEqual(len(point), len(reference))
+                    for value, target in zip(point, reference):
+                        self.assertAlmostEqual(value, target, delta=1e-12)
             result = json.loads(summary.read_text())
             self.assertEqual(result["record_count"], 278)
             self.assertEqual(result["published_pin_count"], 278)
